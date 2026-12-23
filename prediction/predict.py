@@ -1,4 +1,4 @@
-"""Step 4: predict the chance that a flight arrives 15+ minutes late.
+"""Step 5: predict the chance that a flight arrives 15+ minutes late.
 
 Run with no options to be asked for each detail, or:
   python prediction/predict.py --origin JFK --dest LAX --airline DL --date 2026-12-28 --time 17:30
@@ -14,12 +14,13 @@ import joblib
 import pandas as pd
 
 from features import make_features
-from weather import FORECAST_DAYS, add_weather, fetch
+from weather import FORECAST_DAYS, RENAMED, add_weather, fetch
 
 AIRLINES = {"AA": "American", "AS": "Alaska", "B6": "JetBlue", "DL": "Delta", "F9": "Frontier",
             "G4": "Allegiant", "HA": "Hawaiian", "MQ": "Envoy (American Eagle)", "NK": "Spirit",
             "OH": "PSA (American Eagle)", "OO": "SkyWest", "UA": "United", "WN": "Southwest",
             "YX": "Republic", "9E": "Endeavor (Delta Connection)"}
+SAME_FLIGHT_MINUTES = 10  # listings this close on one airline are treated as the same flight
 KEEP_SECONDS = 1800  # reuse a downloaded forecast for half an hour
 _forecasts = {}
 
@@ -35,6 +36,10 @@ def load_model():
     saved = joblib.load(file)
     if "weather_model" not in saved:
         raise SystemExit("This model was made before weather was added. Run download_weather.py, then train.py.")
+    catalog = file.with_name("catalog.joblib")
+    if not catalog.exists():
+        raise SystemExit("No flight catalog yet. Run build_catalog.py.")
+    saved.update(joblib.load(catalog))
     return saved
 
 
@@ -48,6 +53,27 @@ def airport_weather(place, date, past):
         _forecasts[key] = (clock.time(), table)
         return table
     return _forecasts[key][1]
+
+
+def minutes(hhmm):
+    return hhmm // 100 * 60 + hhmm % 100
+
+
+def other_flights(saved, route, airline, when):
+    """Other nonstop departures that usually run on this route and weekday, as (airline, hhmm)."""
+    zone = saved["places"].get(route[0], {}).get("timezone")
+    now = pd.Timestamp.now(tz=zone).tz_localize(None)
+    found, taken = [], [(airline, when.hour * 60 + when.minute)]
+    listed = saved["schedule"].get(route, [])
+    for code, hhmm, days in sorted(listed, key=lambda f: (-len(f[2]), f[1])):  # most regular first
+        at = minutes(hhmm) % 1440
+        departs = pd.Timestamp(when).normalize() + pd.Timedelta(minutes=at)
+        gone = departs.date() == now.date() and departs <= now
+        repeat = any(code == c and abs(at - t) <= SAME_FLIGHT_MINUTES for c, t in taken)
+        if when.weekday() in days and not gone and not repeat:
+            taken.append((code, at))
+            found.append((code, at // 60 * 100 + at % 60))
+    return sorted(found, key=lambda f: f[1])
 
 
 def forecast(flight, places):
@@ -85,6 +111,7 @@ def describe(flight, place):
 def predict(saved, origin, dest, airline, date, time):
     """Returns a dict of results. Raises ValueError with a readable message for bad input."""
     origin, dest, airline = (str(x).strip().upper() for x in (origin, dest, airline))
+    origin, dest = RENAMED.get(origin, origin), RENAMED.get(dest, dest)
     route = (origin, dest)
     if route not in saved["distance"]:
         raise ValueError(f"No nonstop US flights from {origin} to {dest} in the data. Check the airport codes.")
@@ -98,19 +125,27 @@ def predict(saved, origin, dest, airline, date, time):
     except ValueError:
         raise ValueError("Use a date like 2026-12-28 and a 24-hour time like 17:30.") from None
 
+    # The first row is the flight asked about; the rest are the alternatives
+    others = other_flights(saved, route, airline, when)
     flight = pd.DataFrame([{
-        "FlightDate": pd.Timestamp(when).normalize(), "Reporting_Airline": airline, "Origin": origin,
-        "Dest": dest, "CRSDepTime": when.hour * 100 + when.minute, "Distance": saved["distance"][route]}])
-    usual = chance = float(saved["model"].predict_proba(make_features(flight))[0, 1])
+        "FlightDate": pd.Timestamp(when).normalize(), "Reporting_Airline": code, "Origin": origin,
+        "Dest": dest, "CRSDepTime": hhmm, "Distance": saved["distance"][route]}
+        for code, hhmm in [(airline, when.hour * 100 + when.minute)] + others])
+    usual = chances = saved["model"].predict_proba(make_features(flight))[:, 1]
     with_weather, problem = forecast(flight, saved["places"])
     result = {"weather_used": False, "weather_problem": problem, "origin_weather": None, "dest_weather": None}
     if not problem:
         result["origin_weather"] = describe(with_weather, "Origin")
         result["dest_weather"] = describe(with_weather, "Dest")
         result["weather_used"] = True
-        chance = float(saved["weather_model"].predict_proba(make_features(with_weather, weather=True))[0, 1])
-    return {"origin": origin, "dest": dest, "airline": airline, "chance": chance, "without_weather": usual,
-            "average": float(saved["average"]), **result}
+        chances = saved["weather_model"].predict_proba(make_features(with_weather, weather=True))[:, 1]
+    fare = lambda code: saved["fares"].get((origin, dest, code))
+    alternatives = [{"airline": code, "time": f"{hhmm // 100:02d}:{hhmm % 100:02d}", "chance": float(c),
+                     "fare": fare(code)} for (code, hhmm), c in zip(others, chances[1:])]
+    return {"origin": origin, "dest": dest, "airline": airline, "chance": float(chances[0]),
+            "without_weather": float(usual[0]), "average": float(saved["average"]), "fare": fare(airline),
+            "fare_period": saved["fare_period"], "schedule_month": saved["schedule_month"].get(route),
+            "alternatives": alternatives, **result}
 
 
 def main():
@@ -122,6 +157,7 @@ def main():
 
     origin = (args.origin or input("From airport (e.g. JFK): ")).strip().upper()
     dest = (args.dest or input("To airport (e.g. LAX): ")).strip().upper()
+    origin, dest = RENAMED.get(origin, origin), RENAMED.get(dest, dest)
     options = ", ".join(map(label, saved["airlines"].get((origin, dest), [])))
     if not options:
         raise SystemExit(f"No nonstop US flights from {origin} to {dest} in the data. Check the airport codes.")

@@ -1,4 +1,4 @@
-// The shapes of the data app.py sends and receives, and the two calls to it.
+// The shapes of the data backend/app.py sends and receives, and the two calls to it.
 
 export interface Options {
   airports: Record<string, { city: string; name: string }>;
@@ -20,6 +20,13 @@ export interface Weather {
   gusts_mph: number;
 }
 
+export interface Alternative {
+  airline: string;
+  time: string;
+  chance: number;
+  fare: number | null; // average one-way fare in dollars
+}
+
 export interface Prediction {
   origin: string;
   dest: string;
@@ -27,6 +34,10 @@ export interface Prediction {
   chance: number;
   without_weather: number;
   average: number;
+  fare: number | null;
+  fare_period: string;
+  schedule_month: string | null;
+  alternatives: Alternative[];
   weather_used: boolean;
   weather_problem: string | null;
   origin_weather: Weather | null;

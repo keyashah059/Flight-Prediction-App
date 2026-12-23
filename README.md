@@ -1,6 +1,6 @@
 # Flight Delay Predictor
 
-Estimates the chance that a nonstop US flight arrives 15 or more minutes late, using past flight records and the weather forecast. Use it as a web app or from the terminal.
+Estimates the chance that a nonstop US flight arrives 15 or more minutes late, using past flight records and the weather forecast. The web app also suggests similar flights that day, with their delay chances and usual prices. You can use it in a browser or from the terminal.
 
 ## Folders
 
@@ -10,16 +10,18 @@ flight-delay-predictor/
 │   ├── download_data.py     1. downloads past flight records
 │   ├── download_weather.py  2. downloads past weather forecasts
 │   ├── train.py             3. trains, tests and saves the model
-│   ├── predict.py           4. predicts one flight
+│   ├── build_catalog.py     4. collects departure times and typical fares
+│   ├── predict.py           5. predicts a flight and its alternatives
 │   ├── features.py          turns flight details into model inputs
 │   ├── weather.py           gets weather and matches it to flights
-│   └── model.joblib         the trained model, made by train.py
+│   ├── model.joblib         the trained model, made by train.py
+│   └── catalog.joblib       times and fares, made by build_catalog.py
 ├── backend/
 │   └── app.py               Flask server: serves the page and the predictions
 ├── frontend/                React and TypeScript web page
 │   ├── src/                 the code to edit
 │   └── dist/                the finished page, made by `npm run build`
-├── data/                    downloaded flights and weather
+├── data/                    downloaded flights, weather and fares
 └── requirements.txt         Python packages
 ```
 
@@ -38,6 +40,7 @@ Download the data and train the model:
 .venv/bin/python prediction/download_data.py
 .venv/bin/python prediction/download_weather.py
 .venv/bin/python prediction/train.py
+.venv/bin/python prediction/build_catalog.py
 ```
 
 The downloads can take an hour or more. If one stops, run it again and it continues where it left off. `train.py` prints how accurate the model is on the most recent 12 months, which it holds back for testing.
@@ -77,11 +80,15 @@ To see changes as you type, keep `backend/app.py` running, run `npm run dev` in 
 3. That gets the forecast for the origin at departure and the destination at arrival.
 4. The model, a set of gradient boosted decision trees, returns the chance of a late arrival.
 
+The same call scores every other nonstop that usually flies that route on that weekday. The page sorts them by best match, delay chance, time or price. Best match counts delay chance most, then time, price and airline.
+
 There are two models. One uses the weather forecast. The other covers flights more than 14 days away, which are too far ahead for a forecast.
 
 ## Limits
 
 - It covers only nonstop US routes that appear in the downloaded flights.
+- Suggested departure times come from past flight records, not a live schedule.
+- Prices are average one-way fares paid from July 2024 to June 2025, not live prices.
 - Cancelled and diverted flights are left out, so it doesn't predict cancellations.
 - Weather history is downloaded for the 80 busiest airports only.
 - The model learned from forecasts made close to departure, so weather helps less for flights several days away.
@@ -91,5 +98,6 @@ There are two models. One uses the weather forecast. The other covers flights mo
 ## Data sources
 
 - Flights: [US Bureau of Transportation Statistics](https://www.transtats.bts.gov/)
+- Fares: [BTS Airline Origin and Destination Survey (DB1B)](https://www.transtats.bts.gov/)
 - Weather: [Open-Meteo](https://open-meteo.com/) (CC BY 4.0)
 - Airport locations: [OurAirports](https://ourairports.com/data/)

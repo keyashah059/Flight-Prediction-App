@@ -14,7 +14,7 @@ from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import OrdinalEncoder, TargetEncoder
 
 from features import CATEGORICAL, ENCODED, NUMERIC, make_features
-from weather import WEATHER, add_weather
+from weather import RENAMED, WEATHER, add_weather
 
 HERE = Path(__file__).parent
 DATA = HERE.parent / "data"
@@ -37,6 +37,7 @@ def load():
         df = pd.read_pickle(f)
         # Cancelled and diverted flights have no normal arrival time, so leave them out.
         df = df[df["ArrDel15"].notna() & (df["Cancelled"] == 0) & (df["Diverted"] == 0)]
+        df[["Origin", "Dest"]] = df[["Origin", "Dest"]].replace(RENAMED)
         df = df.sample(min(ROWS_PER_MONTH, len(df)), random_state=0)
         months.append(add_weather(df, weather, timezones))
     return months, places

@@ -12,6 +12,7 @@ import pandas as pd
 
 PAST = "https://historical-forecast-api.open-meteo.com/v1/forecast"
 FUTURE = "https://api.open-meteo.com/v1/forecast"
+RENAMED = {"PBI": "DJT"}  # airports whose code changed: old code -> new code
 FORECAST_DAYS = 16  # how far ahead forecasts go, counting today
 
 VARIABLES = ["temperature_2m", "precipitation", "snowfall", "cloud_cover_low", "wind_speed_10m",

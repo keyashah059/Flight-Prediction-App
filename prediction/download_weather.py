@@ -10,7 +10,7 @@ from concurrent.futures import ThreadPoolExecutor
 import pandas as pd
 
 from download_data import DATA, FIRST, LAST
-from weather import FUTURE, fetch, request
+from weather import FUTURE, RENAMED, fetch, request
 
 AIRPORTS_URL = "https://davidmegginson.github.io/ourairports-data/airports.csv"
 FOLDER = DATA / "weather"
@@ -40,10 +40,6 @@ def locate(codes):
         return json.loads(out.read_text())
     table = pd.read_csv(AIRPORTS_URL, keep_default_na=False)
     table = table[table["type"] != "closed"]
-    # An airport whose code changed (PBI became DJT) is still listed under its old "K" + code
-    old = table["ident"].str[1:].where(table["ident"].str.match(r"K[A-Z]{3}$"))
-    renamed = old.isin(set(codes) - set(table["iata_code"]))
-    table["iata_code"] = table["iata_code"].mask(renamed, old)
     table = table[table["iata_code"].isin(codes)].drop_duplicates("iata_code").set_index("iata_code")
     print("No location found for:", sorted(set(codes) - set(table.index)) or "none")
     places = {}
@@ -83,7 +79,7 @@ def covered(code):
 if __name__ == "__main__":
     FOLDER.mkdir(parents=True, exist_ok=True)
     flights = pd.concat([pd.read_pickle(f)[["Origin", "Dest"]] for f in sorted(DATA.glob("*.pkl"))])
-    traffic = pd.concat([flights["Origin"], flights["Dest"]]).value_counts()
+    traffic = pd.concat([flights["Origin"], flights["Dest"]]).replace(RENAMED).value_counts()
     places = locate(list(traffic.index))
     todo = [c for c in traffic.index[:BUSIEST] if c in places and not covered(c)]
     print(f"{len(todo)} airports to download")
