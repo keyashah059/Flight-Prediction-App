@@ -1,0 +1,43 @@
+:root {
+  color-scheme: light dark;
+  --page: #eaf0f4; --card: #ffffff; --ink: #12262f; --soft: #4d626d; --line: #8b9ca6;
+  --accent: #0b5d7a; --on-accent: #ffffff; --track: #d5dfe5; --bad: #a32c1c;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #0e1a20; --card: #18272f; --ink: #e9f0f3; --soft: #a3b5bf; --line: #61747f;
+    --accent: #7cc7e2; --on-accent: #0b1b22; --track: #30434d; --bad: #ff9c8c;
+  }
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--page); color: var(--ink); font: 1rem/1.5 "Avenir Next", "Segoe UI", system-ui, sans-serif; }
+main { max-width: 34rem; margin: 0 auto; padding: 2.5rem 1rem; }
+h1 { margin: 0; font-size: 2rem; line-height: 1.15; }
+header p { margin: .5rem 0 1.5rem; color: var(--soft); }
+form, .result { background: var(--card); border-radius: 12px; padding: 1.25rem; }
+form { display: grid; gap: 1rem; }
+.pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+label { display: grid; gap: .25rem; font-weight: 600; font-size: .9rem; align-content: start; }
+input, select { width: 100%; min-width: 0; min-height: 46px; padding: .5rem .65rem; font: inherit; font-size: 1rem; font-weight: 400;
+  color: var(--ink); background: var(--card); border: 1px solid var(--line); border-radius: 7px; }
+button { min-height: 48px; border: 0; border-radius: 7px; background: var(--accent); color: var(--on-accent);
+  font: inherit; font-weight: 600; cursor: pointer; }
+button:disabled { opacity: .65; cursor: wait; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.error { margin: 0; color: var(--bad); }
+.result { margin-top: 1rem; }
+.result p { margin: 0; }
+.soft { color: var(--soft); }
+.chance { font-size: 4.5rem; font-weight: 600; line-height: 1.1; }
+.verdict { font-size: 1.15rem; }
+.scale { position: relative; height: 10px; margin: 1.25rem 0 .6rem; border-radius: 5px; background: var(--track); }
+.fill { height: 100%; border-radius: 5px; background: var(--accent); }
+.mark { position: absolute; top: -4px; width: 3px; height: 18px; background: var(--ink); }
+.result .weather { margin: 1.25rem 0; padding-top: 1.25rem; border-top: 1px solid var(--track); }
+h2 { margin: 0; font-size: .9rem; font-weight: 600; color: var(--soft); }
+.sky { font-size: 1.15rem; font-weight: 600; }
+.result .note { margin-top: 1rem; }
+footer { margin-top: 1.5rem; font-size: .85rem; color: var(--soft); }
+a { color: var(--accent); }
+@media (max-width: 26rem) { form .pair { grid-template-columns: minmax(0, 1fr); } }
